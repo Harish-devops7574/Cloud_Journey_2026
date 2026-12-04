@@ -5,5 +5,5 @@ terraform.tfstate.*
 crash.log
 override.tf
 override.tf.json
-.terraform/
+.terraform*
 build/
