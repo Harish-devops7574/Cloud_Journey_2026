@@ -51,7 +51,8 @@ resource "aws_api_gateway_method" "crud" {
   rest_api_id      = aws_api_gateway_rest_api.users.id
   resource_id      = local.resource_ids[each.value.resource]
   http_method      = each.value.verb
-  authorization    = "NONE"
+  authorization    = "COGNITO_USER_POOLS" # OPTIONS stays open: browsers preflight without a token
+  authorizer_id    = aws_api_gateway_authorizer.cognito.id
   api_key_required = true
 }
 
@@ -139,6 +140,8 @@ resource "aws_api_gateway_deployment" "users" {
       local.methods,
       local.integration_uri,
       local.cors_headers,
+      aws_api_gateway_authorizer.cognito.id,
+      [for m in aws_api_gateway_method.crud : m.authorization],
       aws_api_gateway_resource.users.id,
       aws_api_gateway_resource.user.id,
       [for m in aws_api_gateway_method.crud : m.id],
