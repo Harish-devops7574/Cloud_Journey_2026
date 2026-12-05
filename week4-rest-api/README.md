@@ -25,6 +25,7 @@ Client --x-api-key--> API Gateway (REST, regional)
 | [variables.tf](./variables.tf) | All inputs |
 | [dynamodb.tf](./dynamodb.tf) | One table per stage |
 | [lambda.tf](./lambda.tf) | Function, IAM role, aliases, invoke permissions |
+| [cognito.tf](./cognito.tf) | Cognito user pool, app client, hosted UI domain, API Gateway authorizer |
 | [api.tf](./api.tf) | API Gateway: resources, methods, CORS, deployment, stages, usage plan |
 | [outputs.tf](./outputs.tf) | Invoke URLs and API key |
 | [src/lambda_function.py](./src/lambda_function.py) | Lambda handler code |
@@ -98,11 +99,23 @@ Creates one table per stage (`for_each = var.stages`).
 
 Throttling is best-effort, and the account's Lambda concurrency (about 10 on new accounts) is the practical limit under load.
 
+## cognito.tf
+
+Adds user authentication (Week 4, use case 2).
+- **User pool:** email sign-in and email verification. Password policy of 12+ characters with upper, lower, number and symbol. Optional MFA with authenticator apps (TOTP) only, no SMS. Account recovery by email.
+- **App client:** no secret, authorization code flow, scopes `openid email profile`, callback and logout URLs from `callback_urls`. `ALLOW_USER_PASSWORD_AUTH` is on for CLI testing and should be removed in production.
+- **Hosted UI domain:** `<name>-<account-id>` unless `cognito_domain_prefix` is set.
+- **Authorizer:** `users-cognito` (`COGNITO_USER_POOLS`, `Authorization` header), attached to all CRUD methods in `api.tf`. `OPTIONS` stays open so browser preflight works. Requests need both `x-api-key` and the ID token.
+
+Get a token: open `terraform output -raw hosted_ui_login_url`, sign up, copy `code=` from the redirect, then POST it to `token_endpoint` with `grant_type=authorization_code`, `client_id`, `code` and the exact `redirect_uri`. Send the `id_token` as the `Authorization` header.
+
 ## outputs.tf
 
 | Output | Description |
 |---|---|
 | `invoke_urls` | Map of stage to `/users` URL |
+| `user_pool_id`, `app_client_id` | Cognito identifiers |
+| `hosted_ui_login_url`, `token_endpoint` | Hosted UI login and token exchange URLs |
 | `api_key_id` | Key ID, for use with `aws apigateway get-api-key` |
 | `api_key_value` | Key value (sensitive) |
 
@@ -127,4 +140,4 @@ Python handler for API Gateway proxy events. The table name comes from the `tabl
 - Never commit state files: they contain the API key value in plain text. `.gitignore` excludes them. Use a remote backend (S3 with locking) for shared work.
 - Use an IAM user or role, not root credentials.
 - `allowed_origin = "*"` is for testing only.
-- The API key is for throttling and identification, not authentication. Use Cognito or another authorizer for real auth (use case 2).
+- The API key is for throttling and identification, not authentication. User authentication is handled by the Cognito authorizer.

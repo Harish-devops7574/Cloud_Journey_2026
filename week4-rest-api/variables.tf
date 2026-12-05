@@ -56,6 +56,28 @@ variable "usage_plan" {
   }
 }
 
+variable "callback_urls" {
+  description = "Allowed OAuth callback and logout URLs for the hosted UI"
+  type        = list(string)
+  default     = ["https://jwt.io"]
+}
+
+variable "cognito_domain_prefix" {
+  description = "Hosted UI domain prefix. Null derives one from name and account ID"
+  type        = string
+  default     = null
+}
+
+variable "mfa_configuration" {
+  type    = string
+  default = "OPTIONAL"
+}
+
+variable "cognito_deletion_protection" {
+  type    = string
+  default = "INACTIVE"
+}
+
 variable "log_retention_days" {
   type    = number
   default = 14
